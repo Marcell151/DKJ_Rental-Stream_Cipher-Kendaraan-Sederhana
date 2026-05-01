@@ -26,7 +26,7 @@ function is_active($p, $current) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard - DKJ Reservasi</title>
+    <title>Dashboard - DKJ Rental Kendaraan</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="assets/css/style.css">
@@ -43,8 +43,8 @@ function is_active($p, $current) {
                         <i data-lucide="shield-check" class="w-6 h-6 text-white"></i>
                     </div>
                     <div class="flex flex-col">
-                        <span class="text-lg leading-tight">Sistem Reservasi</span>
-                        <span class="text-xs font-normal text-white/50">Penginapan Sederhana</span>
+                        <span class="text-lg leading-tight">Sistem Rental</span>
+                        <span class="text-xs font-normal text-white/50">Kendaraan Sederhana</span>
                     </div>
                 </div>
             </div>
@@ -56,13 +56,23 @@ function is_active($p, $current) {
                     </a>
                 </li>
                 <li>
-                    <a href="?page=rooms" class="<?= is_active('rooms', $page) ?>">
-                        <i data-lucide="bed" class="w-5 h-5"></i> Data Kamar
+                    <a href="?page=vehicles" class="<?= is_active('vehicles', $page) ?>">
+                        <i data-lucide="car" class="w-5 h-5"></i> Data Kendaraan
                     </a>
                 </li>
                 <li>
-                    <a href="?page=reservations" class="<?= is_active('reservations', $page) ?>">
-                        <i data-lucide="calendar-check" class="w-5 h-5"></i> Reservasi
+                    <a href="?page=customers" class="<?= is_active('customers', $page) ?>">
+                        <i data-lucide="users" class="w-5 h-5"></i> Data Pelanggan
+                    </a>
+                </li>
+                <li>
+                    <a href="?page=rentals" class="<?= is_active('rentals', $page) ?>">
+                        <i data-lucide="repeat" class="w-5 h-5"></i> Transaksi Rental
+                    </a>
+                </li>
+                <li>
+                    <a href="?page=returns" class="<?= is_active('returns', $page) ?>">
+                        <i data-lucide="check-square" class="w-5 h-5"></i> Pengembalian
                     </a>
                 </li>
                 <li>
@@ -78,6 +88,11 @@ function is_active($p, $current) {
                 <li class="mt-8 pt-8 border-t border-white/10">
                     <a href="?page=demo" class="<?= is_active('demo', $page) ?>">
                         <i data-lucide="zap" class="w-5 h-5"></i> Demo Enkripsi
+                    </a>
+                </li>
+                <li>
+                    <a href="?page=audit_db" class="<?= is_active('audit_db', $page) ?>">
+                        <i data-lucide="database" class="w-5 h-5 text-indigo-300"></i> Audit Database
                     </a>
                 </li>
                 <li class="mt-auto absolute bottom-8 left-6 right-6">
@@ -96,17 +111,20 @@ function is_active($p, $current) {
                         <?php 
                         $titles = [
                             'stats' => 'Dashboard',
-                            'rooms' => 'Data Kamar',
-                            'reservations' => 'Reservasi',
+                            'vehicles' => 'Data Kendaraan',
+                            'customers' => 'Data Pelanggan',
+                            'rentals' => 'Transaksi Rental',
+                            'returns' => 'Pengembalian',
                             'payments' => 'Pembayaran',
                             'reports' => 'Laporan',
-                            'demo' => 'Demo ChaCha20'
+                            'demo' => 'Demo ChaCha20',
+                            'audit_db' => 'Audit Database SQLite'
                         ];
                         echo $titles[$page] ?? 'Dashboard';
                         ?>
                     </h1>
                     <p class="text-gray-500 text-sm mt-1">
-                        Selamat datang di sistem manajemen reservasi penginapan
+                        Selamat datang di sistem manajemen rental kendaraan
                     </p>
                 </div>
                 <div class="flex items-center gap-4 bg-white px-4 py-2 rounded-2xl shadow-sm border border-gray-100">

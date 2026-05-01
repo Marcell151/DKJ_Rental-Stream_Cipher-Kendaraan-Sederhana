@@ -1,7 +1,7 @@
 <?php
-// Configuration for DKJ Reservasi ChaCha20
-define('DB_PATH', __DIR__ . '/../database/reservasi.sqlite');
-define('MASTER_SECRET', 'dkj_reservasi_secure_2024_top_secret'); 
+// Configuration for DKJ Rental ChaCha20
+define('DB_PATH', __DIR__ . '/../database/rental.sqlite');
+define('MASTER_SECRET', 'dkj_rental_secure_2024_top_secret'); 
 
 // SERVER-SIDE NETWORK SEED (Captured once during system setup)
 // Ini adalah identitas jaringan server yang bersifat statis/tetap

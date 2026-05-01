@@ -37,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - DKJ Reservasi</title>
+    <title>Login - DKJ Rental Kendaraan</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="assets/css/style.css">
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -53,8 +53,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <div class="w-16 h-16 bg-indigo-600 rounded-2xl flex items-center justify-center mb-6 shadow-lg shadow-indigo-200">
                         <i data-lucide="shield-check" class="w-8 h-8 text-white"></i>
                     </div>
-                    <h1 class="text-2xl font-bold text-gray-900">Sistem Reservasi</h1>
-                    <p class="text-gray-500 text-sm mt-2">Penginapan Sederhana ChaCha20</p>
+                    <h1 class="text-2xl font-bold text-gray-900">Sistem Rental Kendaraan</h1>
+                    <p class="text-gray-500 text-sm mt-2">Rental Sederhana ChaCha20</p>
                 </div>
 
                 <?php if ($error): ?>

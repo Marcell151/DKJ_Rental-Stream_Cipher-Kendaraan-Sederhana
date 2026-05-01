@@ -1,93 +1,92 @@
 <?php
-// Handle Actions
-if (isset($_POST['action'])) {
-    if ($_POST['action'] === 'pay') {
-        $amount_enc = SecurityHelper::encrypt($_POST['amount']);
-        $stmt = $db->prepare("INSERT INTO payments (reservation_id, amount, method, status, payment_date) VALUES (?, ?, ?, ?, DATETIME('now'))");
-        $stmt->execute([$_POST['reservation_id'], $amount_enc, $_POST['method'], 'paid']);
-        set_flash_message("Pembayaran berhasil dicatat & dienkripsi.");
-    } elseif ($_POST['action'] === 'delete') {
-        $stmt = $db->prepare("DELETE FROM payments WHERE id = ?");
-        $stmt->execute([$_POST['id']]);
-        set_flash_message("Data pembayaran dihapus.");
-    }
+// Handle Payment Status Update
+if (isset($_POST['action']) && $_POST['action'] === 'pay') {
+    $enc_amount = SecurityHelper::encrypt($_POST['amount']);
+    $stmt = $db->prepare("UPDATE payments SET nominal_pembayaran = ?, metode = ?, status = 'lunas', payment_date = DATETIME('now') WHERE id = ?");
+    $stmt->execute([$enc_amount, $_POST['method'], $_POST['id']]);
+    set_flash_message("Pembayaran berhasil diproses dan dienkripsi.");
     redirect("?page=payments");
 }
 
-$pending_payments = $db->query("SELECT r.id, r.customer_name, rm.price, rm.room_number 
-                                FROM reservations r 
-                                JOIN rooms rm ON r.room_id = rm.id 
-                                LEFT JOIN payments p ON r.id = p.reservation_id 
-                                WHERE p.id IS NULL")->fetchAll(PDO::FETCH_ASSOC);
+// Ensure every rental has a payment record (lazy initialize)
+$rentals_without_payment = $db->query("SELECT id FROM rentals WHERE id NOT IN (SELECT transaksi_id FROM payments)")->fetchAll(PDO::FETCH_COLUMN);
+foreach ($rentals_without_payment as $r_id) {
+    $db->prepare("INSERT INTO payments (transaksi_id, nominal_pembayaran, metode, status) VALUES (?, ?, ?, 'pending')")->execute([$r_id, SecurityHelper::encrypt('0'), 'Belum Ditentukan']);
+}
 
-$payments = $db->query("SELECT p.*, r.customer_name 
-                        FROM payments p 
-                        JOIN reservations r ON p.reservation_id = r.id 
-                        ORDER BY p.payment_date DESC")->fetchAll(PDO::FETCH_ASSOC);
+$payments = $db->query("
+    SELECT p.*, r.tanggal_sewa, r.durasi, c.nama_pelanggan, v.nama_kendaraan, v.tarif_harian 
+    FROM payments p 
+    JOIN rentals r ON p.transaksi_id = r.id 
+    JOIN customers c ON r.pelanggan_id = c.id
+    JOIN vehicles v ON r.kendaraan_id = v.id
+    ORDER BY p.status DESC, p.id DESC
+")->fetchAll(PDO::FETCH_ASSOC);
 ?>
 
 <div class="flex justify-between items-center mb-6">
     <div>
-        <h3 class="text-lg font-bold text-gray-800">Keuangan & Pembayaran</h3>
-        <p class="text-sm text-gray-500">Log transaksi terenkripsi ChaCha20</p>
+        <h3 class="text-lg font-bold text-gray-800">Manajemen Pembayaran</h3>
+        <p class="text-sm text-gray-500">Nominal transaksi diamankan dengan ChaCha20</p>
     </div>
-    <button onclick="document.getElementById('addPaymentModal').classList.toggle('hidden')" class="btn-primary flex items-center gap-2">
-        <i data-lucide="plus" class="w-4 h-4"></i> Input Pembayaran
-    </button>
 </div>
 
-<div class="card p-0 overflow-hidden mb-6">
+<div class="card p-0 overflow-hidden">
     <div class="table-container border-none">
         <table>
             <thead>
                 <tr>
                     <th>Pelanggan</th>
-                    <th class="flex items-center gap-2">Nominal <i data-lucide="lock" class="w-3 h-3 text-orange-500"></i></th>
-                    <th>Metode</th>
+                    <th>Detail Rental</th>
+                    <th>Total Tagihan</th>
+                    <th>Nominal (Encrypted)</th>
                     <th>Status</th>
-                    <th>Tanggal</th>
                     <th>Aksi</th>
                 </tr>
             </thead>
             <tbody>
-                <?php foreach ($payments as $p): ?>
+                <?php foreach ($payments as $pay): 
+                    $total_tagihan = $pay['durasi'] * $pay['tarif_harian'];
+                    $decrypted_amount = SecurityHelper::decrypt($pay['nominal_pembayaran']);
+                ?>
                 <tr>
                     <td>
-                        <div class="font-bold text-gray-800"><?= htmlspecialchars($p['customer_name']) ?></div>
-                        <div class="text-[10px] text-gray-400">REF: PY-<?= $p['id'] ?></div>
+                        <div class="font-bold text-gray-800"><?= htmlspecialchars($pay['nama_pelanggan']) ?></div>
+                        <div class="text-[10px] text-gray-400">TRX-<?= str_pad($pay['transaksi_id'], 4, '0', STR_PAD_LEFT) ?></div>
                     </td>
                     <td>
-                        <?php 
-                            $dec_amount = SecurityHelper::decrypt($p['amount']);
-                            $fmt_amount = "Rp " . (is_numeric($dec_amount) ? number_format((float)$dec_amount, 0, ',', '.') : '0');
-                        ?>
-                        <div class="flex items-center gap-3">
-                            <div class="bg-gray-50 px-3 py-2 rounded-lg border border-gray-100 min-w-[140px]">
-                                <!-- Ciphertext (Default) -->
-                                <span id="enc-<?= $p['id'] ?>" class="font-mono text-[9px] text-red-400 break-all leading-tight">
-                                    <?= substr($p['amount'], 0, 18) ?>...
-                                </span>
-                                <!-- Plaintext (Hidden) -->
-                                <span id="dec-<?= $p['id'] ?>" class="hidden font-bold text-emerald-600 text-sm">
-                                    <?= $fmt_amount ?>
-                                </span>
+                        <div class="text-xs font-semibold text-gray-700"><?= $pay['nama_kendaraan'] ?></div>
+                        <div class="text-[10px] text-gray-500"><?= $pay['durasi'] ?> Hari x Rp <?= number_format($pay['tarif_harian'], 0, ',', '.') ?></div>
+                    </td>
+                    <td class="font-bold text-gray-800">Rp <?= number_format($total_tagihan, 0, ',', '.') ?></td>
+                    <td>
+                        <?php if ($pay['status'] === 'lunas'): ?>
+                            <div class="font-mono text-[10px] text-red-500 bg-red-50 p-1 rounded mb-1 break-all select-all">
+                                <?= $pay['nominal_pembayaran'] ?>
                             </div>
-                            <button onclick="toggleNominal(<?= $p['id'] ?>)" class="p-2 hover:bg-indigo-50 rounded-full transition-colors text-gray-400 hover:text-indigo-600" title="Klik untuk lihat data asli">
-                                <i id="icon-<?= $p['id'] ?>" data-lucide="eye" class="w-4 h-4"></i>
-                            </button>
-                        </div>
+                            <div class="text-xs font-bold text-emerald-600">Rp <?= number_format((float)$decrypted_amount, 0, ',', '.') ?></div>
+                        <?php else: ?>
+                            <span class="text-xs text-gray-400 italic">Belum bayar</span>
+                        <?php endif; ?>
                     </td>
-                    <td><span class="text-xs px-2 py-1 bg-blue-50 text-blue-700 rounded-md font-bold"><?= $p['method'] ?></span></td>
-                    <td><span class="badge-status badge-success">Selesai</span></td>
-                    <td class="text-gray-500 text-xs"><?= date('d/m/Y H:i', strtotime($p['payment_date'])) ?></td>
                     <td>
-                        <form method="POST" class="inline" onsubmit="return confirm('Hapus record pembayaran ini?')">
-                            <input type="hidden" name="action" value="delete">
-                            <input type="hidden" name="id" value="<?= $p['id'] ?>">
-                            <button type="submit" class="p-2 text-red-400 hover:text-red-600 bg-red-50 rounded-lg">
-                                <i data-lucide="trash-2" class="w-4 h-4"></i>
-                            </button>
-                        </form>
+                        <span class="badge-status <?= $pay['status'] === 'lunas' ? 'badge-success' : 'badge-warning' ?>">
+                            <?= ucfirst($pay['status']) ?>
+                        </span>
+                        <?php if ($pay['status'] === 'lunas'): ?>
+                            <div class="text-[10px] text-gray-400 mt-1"><?= $pay['metode'] ?></div>
+                        <?php endif; ?>
+                    </td>
+                    <td>
+                        <?php if ($pay['status'] === 'pending'): ?>
+                        <button onclick="processPayment(<?= $pay['id'] ?>, <?= $total_tagihan ?>)" class="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold rounded-lg shadow-md transition-all">
+                            Proses Bayar
+                        </button>
+                        <?php else: ?>
+                        <div class="flex items-center gap-1 text-emerald-600 text-[10px] font-bold">
+                            <i data-lucide="check-circle" class="w-4 h-4"></i> SELESAI
+                        </div>
+                        <?php endif; ?>
                     </td>
                 </tr>
                 <?php endforeach; ?>
@@ -96,79 +95,52 @@ $payments = $db->query("SELECT p.*, r.customer_name
     </div>
 </div>
 
-<div class="card bg-orange-50 border-orange-100 flex items-start gap-4 p-6">
-    <div class="p-3 bg-orange-500 rounded-xl text-white shadow-lg shadow-orange-100">
-        <i data-lucide="shield-alert" class="w-6 h-6"></i>
-    </div>
-    <div>
-        <h4 class="text-orange-900 font-bold mb-1">Keamanan Finansial Terverifikasi</h4>
-        <p class="text-sm text-orange-700 leading-relaxed">
-            Data nominal di atas tersimpan dalam database sebagai <strong>Ciphertext (Base64)</strong> yang tidak terbaca. Sistem melakukan dekripsi secara otomatis di sisi server menggunakan <em>Server-Side Key</em> agar Anda tetap dapat melihat data asli di Web.
-        </p>
-    </div>
-</div>
-
-<!-- Modal Payment -->
-<div id="addPaymentModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[200] p-6">
-    <div class="bg-white rounded-[2rem] p-8 w-full max-w-md shadow-2xl animate-in zoom-in duration-300">
-        <div class="flex justify-between items-center mb-6">
-            <h3 class="text-xl font-bold">Input Pembayaran</h3>
-            <button onclick="document.getElementById('addPaymentModal').classList.add('hidden')" class="text-gray-400">
-                <i data-lucide="x" class="w-6 h-6"></i>
-            </button>
-        </div>
+<!-- Payment Modal -->
+<div id="payModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[200] p-6">
+    <div class="bg-white rounded-[2rem] p-8 w-full max-w-md shadow-2xl">
+        <h3 class="text-xl font-bold mb-6 text-gray-800">Proses Pembayaran</h3>
         <form method="POST" class="space-y-4">
             <input type="hidden" name="action" value="pay">
-            <div class="form-group">
-                <label>Pilih Reservasi Aktif</label>
-                <select name="reservation_id" class="form-control" required>
-                    <?php if (empty($pending_payments)): ?>
-                        <option disabled>Tidak ada tagihan tertunda</option>
-                    <?php endif; ?>
-                    <?php foreach ($pending_payments as $pp): ?>
-                        <option value="<?= $pp['id'] ?>"><?= $pp['customer_name'] ?> (Kamar <?= $pp['room_number'] ?>)</option>
-                    <?php endforeach; ?>
-                </select>
+            <input type="hidden" name="id" id="payId">
+            
+            <div class="p-4 bg-indigo-50 rounded-xl mb-4 text-center border border-indigo-100">
+                <div class="text-xs text-indigo-500 font-bold uppercase tracking-wider mb-1">Total Tagihan</div>
+                <div class="text-2xl font-black text-indigo-900" id="displayAmount">Rp 0</div>
             </div>
+
             <div class="form-group">
-                <label>Nominal Pembayaran (Rp)</label>
-                <input type="number" name="amount" class="form-control" placeholder="Contoh: 500000" required>
+                <label class="flex items-center gap-2">Nominal Bayar <span class="badge-encrypted">ChaCha20</span></label>
+                <input type="number" name="amount" id="payAmount" class="form-control" required readonly>
+                <div class="text-xs text-emerald-600 mt-1 flex items-center gap-1">
+                    <i data-lucide="shield-check" class="w-3 h-3"></i> Nominal ini akan dienkripsi di database
+                </div>
             </div>
+            
             <div class="form-group">
                 <label>Metode Pembayaran</label>
-                <select name="method" class="form-control">
+                <select name="method" class="form-control" required>
+                    <option value="Cash / Tunai">Cash / Tunai</option>
                     <option value="Transfer BCA">Transfer BCA</option>
                     <option value="Transfer Mandiri">Transfer Mandiri</option>
-                    <option value="QRIS">QRIS / E-Wallet</option>
-                    <option value="Tunai">Tunai / Cash</option>
+                    <option value="QRIS / E-Wallet">QRIS / E-Wallet</option>
                 </select>
             </div>
-            <button type="submit" class="w-full py-4 bg-[#1a237e] text-white font-bold rounded-xl shadow-lg shadow-indigo-100 hover:bg-indigo-700 transition-all mt-4">
-                Konfirmasi & Enkripsi
-            </button>
+
+            <div class="flex gap-3 mt-8">
+                <button type="button" onclick="document.getElementById('payModal').classList.add('hidden')" class="flex-1 py-3 bg-gray-100 text-gray-600 font-bold rounded-xl">Batal</button>
+                <button type="submit" class="flex-1 py-3 bg-[#1a237e] text-white font-bold rounded-xl">Simpan & Enkripsi</button>
+            </div>
         </form>
     </div>
 </div>
 
 <script>
-    function toggleNominal(id) {
-        const enc = document.getElementById('enc-' + id);
-        const dec = document.getElementById('dec-' + id);
-        const icon = document.getElementById('icon-' + id);
-        
-        if (dec.classList.contains('hidden')) {
-            dec.classList.remove('hidden');
-            enc.classList.add('hidden');
-            icon.setAttribute('data-lucide', 'eye-off');
-            icon.classList.add('text-emerald-600');
-        } else {
-            dec.classList.add('hidden');
-            enc.classList.remove('hidden');
-            icon.setAttribute('data-lucide', 'eye');
-            icon.classList.remove('text-emerald-600');
-        }
-        lucide.createIcons();
+    function processPayment(id, amount) {
+        document.getElementById('payModal').classList.remove('hidden');
+        document.getElementById('payId').value = id;
+        document.getElementById('payAmount').value = amount;
+        document.getElementById('displayAmount').innerText = 'Rp ' + amount.toLocaleString('id-ID');
     }
-
+    
     lucide.createIcons();
 </script>

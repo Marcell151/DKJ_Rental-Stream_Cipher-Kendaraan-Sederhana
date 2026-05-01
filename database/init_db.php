@@ -14,39 +14,62 @@ try {
         role TEXT
     )");
 
-    // 2. Create Rooms Table
-    $db->exec("CREATE TABLE IF NOT EXISTS rooms (
+    // 2. Create Vehicles Table
+    $db->exec("CREATE TABLE IF NOT EXISTS vehicles (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        room_number TEXT UNIQUE,
-        type TEXT,
-        price INTEGER,
-        status TEXT DEFAULT 'available'
+        kode_kendaraan TEXT UNIQUE,
+        nama_kendaraan TEXT,
+        jenis TEXT,
+        plat_nomor TEXT,
+        tarif_harian INTEGER,
+        status TEXT DEFAULT 'tersedia'
     )");
 
-    // 3. Create Reservations Table
-    $db->exec("CREATE TABLE IF NOT EXISTS reservations (
+    // 3. Create Customers Table
+    $db->exec("CREATE TABLE IF NOT EXISTS customers (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        customer_name TEXT,
-        phone TEXT,
+        nama_pelanggan TEXT,
+        nomor_hp TEXT,
         email TEXT,
-        address TEXT,
-        check_in DATE,
-        check_out DATE,
-        notes TEXT,
-        room_id INTEGER,
-        status TEXT DEFAULT 'pending',
-        FOREIGN KEY(room_id) REFERENCES rooms(id)
+        alamat TEXT,
+        nomor_identitas TEXT
     )");
 
-    // 4. Create Payments Table
+    // 4. Create Rentals Table
+    $db->exec("CREATE TABLE IF NOT EXISTS rentals (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        pelanggan_id INTEGER,
+        kendaraan_id INTEGER,
+        tanggal_sewa DATE,
+        tanggal_kembali DATE,
+        durasi INTEGER,
+        deposit TEXT,
+        catatan_jaminan TEXT,
+        status TEXT DEFAULT 'berjalan',
+        FOREIGN KEY(pelanggan_id) REFERENCES customers(id),
+        FOREIGN KEY(kendaraan_id) REFERENCES vehicles(id)
+    )");
+
+    // 5. Create Payments Table
     $db->exec("CREATE TABLE IF NOT EXISTS payments (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        reservation_id INTEGER,
-        amount TEXT,
-        method TEXT,
-        status TEXT DEFAULT 'unpaid',
+        transaksi_id INTEGER,
+        nominal_pembayaran TEXT,
+        metode TEXT,
+        status TEXT DEFAULT 'pending',
         payment_date DATETIME,
-        FOREIGN KEY(reservation_id) REFERENCES reservations(id)
+        FOREIGN KEY(transaksi_id) REFERENCES rentals(id)
+    )");
+
+    // 6. Create Returns Table
+    $db->exec("CREATE TABLE IF NOT EXISTS returns (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        transaksi_id INTEGER,
+        kondisi_kendaraan TEXT,
+        denda_keterlambatan INTEGER,
+        status_selesai TEXT DEFAULT 'selesai',
+        return_date DATETIME,
+        FOREIGN KEY(transaksi_id) REFERENCES rentals(id)
     )");
 
     // Insert Admin if not exists
@@ -57,20 +80,20 @@ try {
         $db->exec("INSERT INTO users (username, password, role) VALUES ('admin', '$pass', 'admin')");
     }
 
-    // Insert Dummy Rooms
-    $stmt = $db->prepare("SELECT COUNT(*) FROM rooms");
+    // Insert Dummy Vehicles
+    $stmt = $db->prepare("SELECT COUNT(*) FROM vehicles");
     $stmt->execute();
     if ($stmt->fetchColumn() == 0) {
-        $rooms = [
-            ['101', 'Single', 150000, 'available'],
-            ['102', 'Single', 150000, 'available'],
-            ['201', 'Double', 250000, 'available'],
-            ['202', 'Double', 250000, 'available'],
-            ['301', 'Suite', 500000, 'available']
+        $vehicles = [
+            ['MT-001', 'Honda Vario 150', 'Motor', 'B 1234 ABC', 100000, 'tersedia'],
+            ['MT-002', 'Yamaha NMAX', 'Motor', 'B 5678 DEF', 150000, 'tersedia'],
+            ['MB-001', 'Toyota Avanza', 'Mobil', 'B 9012 GHI', 350000, 'tersedia'],
+            ['MB-002', 'Honda Brio', 'Mobil', 'B 3456 JKL', 300000, 'tersedia'],
+            ['MB-003', 'Toyota Innova', 'Mobil', 'B 7890 MNO', 500000, 'tersedia']
         ];
-        $insertRoom = $db->prepare("INSERT INTO rooms (room_number, type, price, status) VALUES (?, ?, ?, ?)");
-        foreach ($rooms as $r) {
-            $insertRoom->execute($r);
+        $insertVehicle = $db->prepare("INSERT INTO vehicles (kode_kendaraan, nama_kendaraan, jenis, plat_nomor, tarif_harian, status) VALUES (?, ?, ?, ?, ?, ?)");
+        foreach ($vehicles as $v) {
+            $insertVehicle->execute($v);
         }
     }
 

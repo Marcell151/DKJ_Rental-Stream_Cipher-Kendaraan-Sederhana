@@ -4,26 +4,28 @@ $end_date = $_GET['end'] ?? date('Y-m-t');
 
 // Handle Export CSV
 if (isset($_GET['export']) && $_GET['export'] === 'csv') {
-    $stmt = $db->prepare("SELECT p.*, r.customer_name, r.check_in, r.check_out, rm.room_number 
+    $stmt = $db->prepare("SELECT p.*, r.tanggal_sewa, r.tanggal_kembali, r.durasi, c.nama_pelanggan, v.nama_kendaraan, v.plat_nomor 
                           FROM payments p 
-                          JOIN reservations r ON p.reservation_id = r.id 
-                          JOIN rooms rm ON r.room_id = rm.id
-                          WHERE DATE(p.payment_date) BETWEEN ? AND ?");
+                          JOIN rentals r ON p.transaksi_id = r.id 
+                          JOIN customers c ON r.pelanggan_id = c.id
+                          JOIN vehicles v ON r.kendaraan_id = v.id
+                          WHERE p.status = 'lunas' AND DATE(p.payment_date) BETWEEN ? AND ?");
     $stmt->execute([$start_date, $end_date]);
     $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     header('Content-Type: text/csv');
-    header('Content-Disposition: attachment; filename="Laporan_Reservasi_'.$start_date.'_to_'.$end_date.'.csv"');
+    header('Content-Disposition: attachment; filename="Laporan_Rental_'.$start_date.'_to_'.$end_date.'.csv"');
     $output = fopen('php://output', 'w');
-    fputcsv($output, ['ID', 'Nama Tamu', 'Kamar', 'Check-in', 'Check-out', 'Nominal', 'Tanggal Bayar']);
+    fputcsv($output, ['ID Transaksi', 'Nama Pelanggan', 'Kendaraan', 'Tanggal Sewa', 'Tanggal Kembali', 'Durasi', 'Nominal Pembayaran', 'Tanggal Bayar']);
     foreach ($data as $row) {
         fputcsv($output, [
-            'RES-'.$row['reservation_id'],
-            $row['customer_name'],
-            $row['room_number'],
-            $row['check_in'],
-            $row['check_out'],
-            SecurityHelper::decrypt($row['amount']),
+            'TRX-'.$row['transaksi_id'],
+            $row['nama_pelanggan'],
+            $row['nama_kendaraan'].' ('.$row['plat_nomor'].')',
+            $row['tanggal_sewa'],
+            $row['tanggal_kembali'],
+            $row['durasi'].' Hari',
+            SecurityHelper::decrypt($row['nominal_pembayaran']),
             $row['payment_date']
         ]);
     }
@@ -31,17 +33,18 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     exit();
 }
 
-$stmt = $db->prepare("SELECT p.*, r.customer_name, r.check_in, r.check_out, rm.room_number 
+$stmt = $db->prepare("SELECT p.*, r.tanggal_sewa, r.tanggal_kembali, r.durasi, c.nama_pelanggan, v.nama_kendaraan, v.plat_nomor 
                       FROM payments p 
-                      JOIN reservations r ON p.reservation_id = r.id 
-                      JOIN rooms rm ON r.room_id = rm.id
-                      WHERE DATE(p.payment_date) BETWEEN ? AND ?");
+                      JOIN rentals r ON p.transaksi_id = r.id 
+                      JOIN customers c ON r.pelanggan_id = c.id
+                      JOIN vehicles v ON r.kendaraan_id = v.id
+                      WHERE p.status = 'lunas' AND DATE(p.payment_date) BETWEEN ? AND ?");
 $stmt->execute([$start_date, $end_date]);
 $report_data = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 $total_income = 0;
 foreach ($report_data as $row) {
-    $decrypted = SecurityHelper::decrypt($row['amount']);
+    $decrypted = SecurityHelper::decrypt($row['nominal_pembayaran']);
     if (is_numeric($decrypted)) {
         $total_income += (float)$decrypted;
     }
@@ -73,7 +76,7 @@ foreach ($report_data as $row) {
 <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
     <div class="card border-b-4 border-indigo-500">
         <div class="flex justify-between items-start mb-2">
-            <div class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Reservasi Selesai</div>
+            <div class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Transaksi Lunas</div>
             <i data-lucide="check-circle" class="w-4 h-4 text-indigo-500"></i>
         </div>
         <div class="text-2xl font-black text-gray-800"><?= count($report_data) ?></div>
@@ -81,7 +84,7 @@ foreach ($report_data as $row) {
     </div>
     <div class="card border-b-4 border-emerald-500">
         <div class="flex justify-between items-start mb-2">
-            <div class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Total Pemasukan</div>
+            <div class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Total Pendapatan</div>
             <i data-lucide="shield-check" class="w-4 h-4 text-emerald-500"></i>
         </div>
         <div class="text-2xl font-black text-gray-800">Rp <?= number_format($total_income, 0, ',', '.') ?></div>
@@ -104,8 +107,8 @@ foreach ($report_data as $row) {
                 <tr class="bg-gray-50">
                     <th class="w-16">ID</th>
                     <th class="w-1/4">Nama Pelanggan</th>
-                    <th>Kamar</th>
-                    <th>Check-in/Out</th>
+                    <th>Kendaraan</th>
+                    <th>Tgl Sewa/Kembali</th>
                     <th class="text-right pr-12">Nominal (Decrypted)</th>
                     <th>Audit</th>
                 </tr>
@@ -113,19 +116,19 @@ foreach ($report_data as $row) {
             <tbody>
                 <?php foreach ($report_data as $row): ?>
                 <?php 
-                    $decrypted_amount = SecurityHelper::decrypt($row['amount']);
+                    $decrypted_amount = SecurityHelper::decrypt($row['nominal_pembayaran']);
                     $amount_float = is_numeric($decrypted_amount) ? (float)$decrypted_amount : 0;
                 ?>
                 <tr class="hover:bg-gray-50/50 transition-colors">
-                    <td class="text-xs text-gray-400 font-bold">RES-<?= str_pad($row['reservation_id'], 3, '0', STR_PAD_LEFT) ?></td>
+                    <td class="text-xs text-gray-400 font-bold">TRX-<?= str_pad($row['transaksi_id'], 3, '0', STR_PAD_LEFT) ?></td>
                     <td class="font-bold text-gray-800">
                         <div class="flex items-center gap-2">
-                            <?= htmlspecialchars($row['customer_name']) ?>
+                            <?= htmlspecialchars($row['nama_pelanggan']) ?>
                         </div>
                     </td>
-                    <td class="text-gray-600 font-medium text-xs">No. <?= $row['room_number'] ?></td>
+                    <td class="text-gray-600 font-medium text-xs"><?= $row['nama_kendaraan'] ?> (<?= $row['plat_nomor'] ?>)</td>
                     <td class="text-gray-400 text-[10px]">
-                        <?= date('d/m/y', strtotime($row['check_in'])) ?> - <?= date('d/m/y', strtotime($row['check_out'])) ?>
+                        <?= date('d/m/y', strtotime($row['tanggal_sewa'])) ?> - <?= date('d/m/y', strtotime($row['tanggal_kembali'])) ?>
                     </td>
                     <td class="font-bold text-gray-800 text-right pr-12">
                         Rp <?= number_format($amount_float, 0, ',', '.') ?>

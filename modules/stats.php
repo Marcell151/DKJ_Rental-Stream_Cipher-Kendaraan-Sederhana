@@ -1,9 +1,9 @@
 <?php
 // Get Counts
-$total_reservations = $db->query("SELECT COUNT(*) FROM reservations")->fetchColumn();
-$available_rooms = $db->query("SELECT COUNT(*) FROM rooms WHERE status = 'available'")->fetchColumn();
-$total_rooms = $db->query("SELECT COUNT(*) FROM rooms")->fetchColumn();
-$total_income_encrypted = $db->query("SELECT amount FROM payments WHERE status = 'paid'")->fetchAll(PDO::FETCH_COLUMN);
+$total_rentals = $db->query("SELECT COUNT(*) FROM rentals")->fetchColumn();
+$available_vehicles = $db->query("SELECT COUNT(*) FROM vehicles WHERE status = 'tersedia'")->fetchColumn();
+$total_vehicles = $db->query("SELECT COUNT(*) FROM vehicles")->fetchColumn();
+$total_income_encrypted = $db->query("SELECT nominal_pembayaran FROM payments WHERE status = 'lunas'")->fetchAll(PDO::FETCH_COLUMN);
 
 // Decrypt total income
 $total_income = 0;
@@ -14,30 +14,33 @@ foreach ($total_income_encrypted as $enc_amount) {
     }
 }
 
-// Counts for encrypted data fields
-$encrypted_fields_count = ($total_reservations * 4) + count($total_income_encrypted);
+// Counts for encrypted data fields (Customer 4, Rentals 2, Payments 1)
+// Let's just estimate or do a query for count
+$total_customers = $db->query("SELECT COUNT(*) FROM customers")->fetchColumn();
+$total_payments = $db->query("SELECT COUNT(*) FROM payments")->fetchColumn();
+$encrypted_fields_count = ($total_customers * 4) + ($total_rentals * 2) + $total_payments;
 ?>
 
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
     <div class="card flex flex-col gap-4">
         <div class="w-12 h-12 rounded-2xl bg-blue-500 flex items-center justify-center text-white">
-            <i data-lucide="calendar" class="w-6 h-6"></i>
+            <i data-lucide="repeat" class="w-6 h-6"></i>
         </div>
         <div>
-            <div class="text-2xl font-bold text-gray-800"><?= $total_reservations ?></div>
-            <div class="text-sm text-gray-500 font-medium">Total Reservasi</div>
+            <div class="text-2xl font-bold text-gray-800"><?= $total_rentals ?></div>
+            <div class="text-sm text-gray-500 font-medium">Transaksi Aktif</div>
             <div class="text-xs text-gray-400 mt-1">Bulan ini</div>
         </div>
     </div>
 
     <div class="card flex flex-col gap-4">
         <div class="w-12 h-12 rounded-2xl bg-emerald-500 flex items-center justify-center text-white">
-            <i data-lucide="bed" class="w-6 h-6"></i>
+            <i data-lucide="car" class="w-6 h-6"></i>
         </div>
         <div>
-            <div class="text-2xl font-bold text-gray-800"><?= $available_rooms ?>/<?= $total_rooms ?></div>
-            <div class="text-sm text-gray-500 font-medium">Kamar Tersedia</div>
-            <div class="text-xs text-gray-400 mt-1">Kamar aktif</div>
+            <div class="text-2xl font-bold text-gray-800"><?= $available_vehicles ?>/<?= $total_vehicles ?></div>
+            <div class="text-sm text-gray-500 font-medium">Kendaraan Tersedia</div>
+            <div class="text-xs text-gray-400 mt-1">Status aktif</div>
         </div>
     </div>
 
@@ -47,7 +50,7 @@ $encrypted_fields_count = ($total_reservations * 4) + count($total_income_encryp
         </div>
         <div>
             <div class="text-2xl font-bold text-gray-800">Rp <?= number_format($total_income/1000000, 1, ',', '.') ?>jt</div>
-            <div class="text-sm text-gray-500 font-medium">Total Pembayaran</div>
+            <div class="text-sm text-gray-500 font-medium">Total Pendapatan</div>
             <div class="text-xs text-gray-400 mt-1">Bulan ini</div>
         </div>
     </div>
@@ -78,10 +81,10 @@ $encrypted_fields_count = ($total_reservations * 4) + count($total_income_encryp
                     </div>
                     <div>
                         <div class="flex items-center gap-2">
-                            <span class="text-sm font-bold text-gray-800">Reservasi Baru</span>
+                            <span class="text-sm font-bold text-gray-800">Rental Baru</span>
                             <span class="badge-encrypted"><i data-lucide="lock" class="w-3 h-3"></i> Encrypted</span>
                         </div>
-                        <div class="text-xs text-gray-500 mt-1">Budi Santoso</div>
+                        <div class="text-xs text-gray-500 mt-1">Budi Santoso (Honda Vario)</div>
                     </div>
                 </div>
                 <div class="text-xs text-gray-400 font-medium">2 jam lalu</div>
@@ -93,7 +96,7 @@ $encrypted_fields_count = ($total_reservations * 4) + count($total_income_encryp
                     </div>
                     <div>
                         <div class="flex items-center gap-2">
-                            <span class="text-sm font-bold text-gray-800">Pembayaran</span>
+                            <span class="text-sm font-bold text-gray-800">Pembayaran Lunas</span>
                             <span class="badge-encrypted"><i data-lucide="lock" class="w-3 h-3"></i> Encrypted</span>
                         </div>
                         <div class="text-xs text-gray-500 mt-1">Siti Nurhaliza</div>
